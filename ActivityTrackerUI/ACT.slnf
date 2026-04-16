@@ -1,0 +1,8 @@
+{
+  "solution": {
+    "path": "..\\ActivityTrackerUI.slnx",
+    "projects": [
+      "ActivityTrackerUI\\ActivityTrackerUI.csproj"
+    ]
+  }
+}
