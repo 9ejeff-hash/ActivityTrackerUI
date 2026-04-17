@@ -9,16 +9,15 @@ namespace ActivityTrackerUI
     {
         private ActivityManager manager;
 
-        private DataGridView gridActive;
-        private DataGridView gridSummary;
-        private Button btnRefresh;
-        private Label label1;
-        private Label label2;
-        private System.Windows.Forms.Timer refreshTimer;   // ✅ NEW
+        private FlowLayoutPanel flowActive;
+        private FlowLayoutPanel flowSummary;
+        private ComboBox cmbOperator;
+
+        private System.Windows.Forms.Timer refreshTimer;
 
         public SupervisorForm(ActivityManager mgr)
         {
-            InitializeComponent();   // MUST come first
+            InitializeComponent();
             manager = mgr;
 
             this.Load += SupervisorForm_Load;
@@ -26,136 +25,265 @@ namespace ActivityTrackerUI
 
         private void SupervisorForm_Load(object sender, EventArgs e)
         {
+            LoadOperators();
             RefreshAll();
 
-            // ✅ Auto-refresh setup
             refreshTimer = new System.Windows.Forms.Timer();
-            refreshTimer.Interval = 500000; // 5 seconds
-            refreshTimer.Tick += RefreshTimer_Tick;
+            refreshTimer.Interval = 5000;
+            refreshTimer.Tick += (s, ev) => RefreshAll();
             refreshTimer.Start();
-        }
-
-        private void RefreshTimer_Tick(object sender, EventArgs e)
-        {
-            RefreshAll();
         }
 
         private void RefreshAll()
         {
-            RefreshActive();
-            RefreshSummary();
+            RefreshActiveCards();
+            RefreshSummaryCards();
         }
 
-        private void RefreshActive()
+        // 🟢 ACTIVE (WORKING)
+        private void RefreshActiveCards()
         {
-            var activeList = manager.activeSessions
-                .Select(x => new
-                {
-                    Bagde = x.Key,
-                    Activity = x.Value.Activity,
-                    StartTime = x.Value.StartTime,
-                    DurationMinutes = (DateTime.Now - x.Value.StartTime).TotalMinutes
-                })
-                .ToList();
-            gridActive.DataSource = null;
-            gridActive.DataSource = activeList;
+            flowActive.Controls.Clear();
+
+            var selected = cmbOperator.SelectedItem?.ToString();
+
+            var sessions = manager.activeSessions
+                .Where(x => selected == "ALL" || selected == null || x.Key == selected);
+
+            foreach (var s in sessions)
+            {
+                var duration = DateTime.Now - s.Value.StartTime;
+
+                Panel card = CreateCard(300);
+
+                int y = 10;
+
+                card.Controls.Add(CreateTitle($"Operator {s.Key}", y));
+                y += 30;
+
+                card.Controls.Add(CreateWrappedText($"Activity:\n{s.Value.Activity}", y));
+                y += 60;
+
+                card.Controls.Add(CreateWrappedText(
+                    $"Time: {Math.Round(duration.TotalMinutes, 1)} min",
+                    y
+                ));
+
+                ApplyColor(card, duration.TotalMinutes);
+
+                flowActive.Controls.Add(card);
+            }
         }
 
-        private void RefreshSummary()
+        // 🔵 SUMMARY (FIXED TIME CALCULATION)
+        private void RefreshSummaryCards()
         {
-            var summary = manager.activityLog
-                .GroupBy(x => new { x.badgeId, x.Activity })
-                .Select(g => new
-                {
-                    Badge = g.Key.badgeId,
-                    Activity = g.Key.Activity,
-                    TotalMinutes = g.Sum(x => x.Duration.TotalMinutes),
-                    
-                })
-                .OrderBy(x => x.Badge)
-                .ThenBy(x => x.Activity)
-                .ToList();
+            flowSummary.Controls.Clear();
 
-            gridSummary.DataSource = null;
-            gridSummary.DataSource = summary;
+            var selected = cmbOperator.SelectedItem?.ToString();
+
+            var grouped = manager.activityLog
+                .Where(x => selected == "ALL" || selected == null || x.badgeId == selected)
+                .GroupBy(x => x.badgeId);
+
+            foreach (var op in grouped)
+            {
+                Panel card = CreateCard(320);
+
+                int y = 10;
+
+                card.Controls.Add(CreateTitle($"Operator {op.Key}", y));
+                y += 30;
+
+                var activities = op
+                    .GroupBy(x => x.Activity)
+                    .Select(g => new
+                    {
+                        Activity = g.Key,
+
+                        // ✅ FIX: real time calculation from timestamps
+                        Min = g.Sum(x => (x.EndTime - x.StartTime).TotalMinutes)
+                    });
+
+                foreach (var act in activities)
+                {
+                    card.Controls.Add(CreateWrappedText(act.Activity, y));
+                    y += 35;
+
+                    card.Controls.Add(CreateWrappedText(
+                        $"Total Time: {Math.Round(act.Min, 1)} min",
+                        y
+                    ));
+
+                    y += 45;
+
+                    Panel line = new Panel
+                    {
+                        Height = 1,
+                        Width = 260,
+                        BackColor = Color.LightGray,
+                        Location = new Point(10, y)
+                    };
+
+                    card.Controls.Add(line);
+                    y += 10;
+                }
+
+                flowSummary.Controls.Add(card);
+            }
         }
 
-        private void btnRefresh_Click(object sender, EventArgs e)
+        // 🎨 CARD UI
+        private Panel CreateCard(int width)
+        {
+            return new Panel
+            {
+                Width = width,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Margin = new Padding(15),
+                BackColor = Color.White,
+                BorderStyle = BorderStyle.FixedSingle
+            };
+        }
+
+        private Label CreateTitle(string text, int y)
+        {
+            return new Label
+            {
+                Text = text,
+                Font = new Font("Segoe UI", 11, FontStyle.Bold),
+                Location = new Point(10, y),
+                AutoSize = true
+            };
+        }
+
+        private Label CreateWrappedText(string text, int y)
+        {
+            return new Label
+            {
+                Text = text,
+                Font = new Font("Segoe UI", 9),
+                Location = new Point(10, y),
+                Size = new Size(280, 60),
+                AutoSize = false
+            };
+        }
+
+        private void ApplyColor(Panel card, double minutes)
+        {
+            if (minutes > 60)
+                card.BackColor = Color.FromArgb(255, 200, 200);
+            else if (minutes > 30)
+                card.BackColor = Color.FromArgb(255, 240, 200);
+            else
+                card.BackColor = Color.FromArgb(200, 255, 200);
+        }
+
+        private void LoadOperators()
+        {
+            var operators = manager.activityLog
+                .Select(x => x.badgeId)
+                .Distinct()
+                .ToList();
+
+            operators.Insert(0, "ALL");
+
+            cmbOperator.DataSource = operators;
+        }
+
+        private void cmbOperator_SelectedIndexChanged(object sender, EventArgs e)
         {
             RefreshAll();
         }
 
+        // 🧱 LAYOUT
         private void InitializeComponent()
         {
-            gridActive = new DataGridView();
-            gridSummary = new DataGridView();
-            btnRefresh = new Button();
-            label1 = new Label();
-            label2 = new Label();
-            ((System.ComponentModel.ISupportInitialize)gridActive).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)gridSummary).BeginInit();
-            SuspendLayout();
-            // 
-            // gridActive
-            // 
-            gridActive.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            gridActive.Location = new Point(12, 94);
-            gridActive.Name = "gridActive";
-            gridActive.Size = new Size(295, 427);
-            gridActive.TabIndex = 0;
-            // 
-            // gridSummary
-            // 
-            gridSummary.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            gridSummary.Location = new Point(324, 94);
-            gridSummary.Name = "gridSummary";
-            gridSummary.Size = new Size(298, 427);
-            gridSummary.TabIndex = 1;
-            // 
-            // btnRefresh
-            // 
-            btnRefresh.Location = new Point(653, 249);
-            btnRefresh.Name = "btnRefresh";
-            btnRefresh.Size = new Size(235, 272);
-            btnRefresh.TabIndex = 2;
-            btnRefresh.Text = "Refresh";
-            btnRefresh.UseVisualStyleBackColor = true;
-            btnRefresh.Click += btnRefresh_Click;
-            // 
-            // label1
-            // 
-            label1.AutoSize = true;
-            label1.Font = new Font("Arial", 14.25F, FontStyle.Bold | FontStyle.Underline, GraphicsUnit.Point, 0);
-            label1.Location = new Point(80, 69);
-            label1.Name = "label1";
-            label1.Size = new Size(155, 22);
-            label1.TabIndex = 3;
-            label1.Text = "Active Activities";
-            // 
-            // label2
-            // 
-            label2.AutoSize = true;
-            label2.Font = new Font("Arial", 14.25F, FontStyle.Bold | FontStyle.Underline, GraphicsUnit.Point, 0);
-            label2.Location = new Point(434, 69);
-            label2.Name = "label2";
-            label2.Size = new Size(99, 22);
-            label2.TabIndex = 4;
-            label2.Text = "Summary";
-            // 
-            // SupervisorForm
-            // 
-            ClientSize = new Size(900, 533);
-            Controls.Add(label2);
-            Controls.Add(label1);
-            Controls.Add(btnRefresh);
-            Controls.Add(gridSummary);
-            Controls.Add(gridActive);
-            Name = "SupervisorForm";
-            Text = "Supervisor Dashboard";
-            ((System.ComponentModel.ISupportInitialize)gridActive).EndInit();
-            ((System.ComponentModel.ISupportInitialize)gridSummary).EndInit();
-            ResumeLayout(false);
-            PerformLayout();
+            this.Text = "Supervisor Dashboard";
+            this.Size = new Size(1000, 700);
+            this.BackColor = Color.WhiteSmoke;
+            this.Font = new Font("Segoe UI", 9);
+
+            Panel topPanel = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 60,
+                BackColor = Color.White
+            };
+
+            Label title = new Label
+            {
+                Text = "Operator Dashboard",
+                Font = new Font("Segoe UI", 14, FontStyle.Bold),
+                Location = new Point(20, 15),
+                AutoSize = true
+            };
+
+            cmbOperator = new ComboBox
+            {
+                Width = 150,
+                Location = new Point(800, 15),
+                DropDownStyle = ComboBoxStyle.DropDownList
+            };
+
+            cmbOperator.SelectedIndexChanged += cmbOperator_SelectedIndexChanged;
+
+            topPanel.Controls.Add(title);
+            topPanel.Controls.Add(cmbOperator);
+
+            Panel activePanel = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 320
+            };
+
+            Label lblActive = new Label
+            {
+                Text = "Active Operators",
+                Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                Location = new Point(10, 5),
+                AutoSize = true
+            };
+
+            flowActive = new FlowLayoutPanel
+            {
+                Location = new Point(0, 30),
+                Size = new Size(1000, 280),
+                AutoScroll = true,
+                Padding = new Padding(20)
+            };
+
+            activePanel.Controls.Add(lblActive);
+            activePanel.Controls.Add(flowActive);
+
+            Panel summaryPanel = new Panel
+            {
+                Dock = DockStyle.Fill
+            };
+
+            Label lblSummary = new Label
+            {
+                Text = "Operator Summary",
+                Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                Location = new Point(10, 5),
+                AutoSize = true
+            };
+
+            flowSummary = new FlowLayoutPanel
+            {
+                Location = new Point(0, 30),
+                Size = new Size(1000, 500),
+                AutoScroll = true,
+                Padding = new Padding(20)
+            };
+
+            summaryPanel.Controls.Add(lblSummary);
+            summaryPanel.Controls.Add(flowSummary);
+
+            Controls.Add(summaryPanel);
+            Controls.Add(activePanel);
+            Controls.Add(topPanel);
         }
     }
 }
