@@ -1,7 +1,7 @@
-﻿
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using ClosedXML.Excel;
 
 public class ActivityManager
@@ -27,27 +27,34 @@ public class ActivityManager
         var ws = workbook.Worksheet(1);
 
         int row = 2;
+
         while (!ws.Cell(row, 1).IsEmpty())
         {
             try
             {
                 var badge = ws.Cell(row, 1).GetString();
                 var activity = ws.Cell(row, 3).GetString();
-                // Safe Data Parsing 
-                DateTime start = ws.Cell(row, 4).TryGetValue<DateTime>(out var s) ? s : DateTime.Now;
-                DateTime end = ws.Cell(row, 5).TryGetValue<DateTime>(out var e) ? e : DateTime.Now;
+
+                // safer parsing (skip bad rows instead of corrupting data)
+                if (!ws.Cell(row, 4).TryGetValue<DateTime>(out var start) ||
+                    !ws.Cell(row, 5).TryGetValue<DateTime>(out var end))
+                {
+                    row++;
+                    continue;
+                }
 
                 activityLog.Add(new ActivityRecord
                 {
                     badgeId = badge,
                     Activity = activity,
                     StartTime = start,
-                    EndTime = end
+                    EndTime = end,
+                    Duration = end - start
                 });
             }
             catch
             {
-
+                // skip bad rows silently (you can log later if needed)
             }
 
             row++;
@@ -70,18 +77,21 @@ public class ActivityManager
 
         var session = activeSessions[badgeId];
 
+        var endTime = DateTime.Now;
+
         var record = new ActivityRecord
         {
             badgeId = badgeId,
             Activity = session.Activity,
             StartTime = session.StartTime,
-            EndTime = DateTime.Now
+            EndTime = endTime,
+            Duration = endTime - session.StartTime
         };
 
         activityLog.Add(record);
         activeSessions.Remove(badgeId);
 
-       // SaveToExcel();
+        SaveToExcel(); // ✅ persist immediately
 
         return record;
     }
@@ -90,17 +100,21 @@ public class ActivityManager
     {
         foreach (var session in activeSessions)
         {
+            var endTime = DateTime.Now;
+
             activityLog.Add(new ActivityRecord
             {
                 badgeId = session.Key,
                 Activity = session.Value.Activity,
                 StartTime = session.Value.StartTime,
-                EndTime = DateTime.Now
+                EndTime = endTime,
+                Duration = endTime - session.Value.StartTime
             });
         }
 
         activeSessions.Clear();
-      //  SaveToExcel();
+
+        SaveToExcel(); // ✅ persist all
     }
 
     private void SaveToExcel()
@@ -113,26 +127,25 @@ public class ActivityManager
             ? workbook.Worksheet(1)
             : workbook.AddWorksheet("ActivityLog");
 
+        // headers
         if (ws.Cell(1, 1).IsEmpty())
         {
             ws.Cell(1, 1).Value = "BadgeID";
             ws.Cell(1, 3).Value = "Activity";
             ws.Cell(1, 4).Value = "StartTime";
             ws.Cell(1, 5).Value = "EndTime";
-            ws.Cell(1, 6).Value = "Duration";
+            ws.Cell(1, 6).Value = "Duration (Minutes)";
         }
 
         int row = ws.LastRowUsed()?.RowNumber() + 1 ?? 2;
 
         var record = activityLog.Last();
-        {
-            ws.Cell(row, 1).Value = record.badgeId;
-            ws.Cell(row, 3).Value = record.Activity;
-            ws.Cell(row, 4).Value = record.StartTime;
-            ws.Cell(row, 5).Value = record.EndTime;
-            ws.Cell(row, 6).Value = record.Duration.TotalMinutes;
-            row++;
-        }
+
+        ws.Cell(row, 1).Value = record.badgeId;
+        ws.Cell(row, 3).Value = record.Activity;
+        ws.Cell(row, 4).Value = record.StartTime;
+        ws.Cell(row, 5).Value = record.EndTime;
+        ws.Cell(row, 6).Value = record.Duration.TotalMinutes;
 
         workbook.SaveAs(logFile);
     }

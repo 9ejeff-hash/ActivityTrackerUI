@@ -37,7 +37,7 @@ namespace ActivityTrackerUI
                 "Safety Training",
                 "Break"
             });
-           
+
 
             // Hide grids 
             gridActive.Visible = false;
@@ -85,7 +85,6 @@ namespace ActivityTrackerUI
             }
             RefreshAll();
         }
-
         private void btnEndShift_Click(object sender, EventArgs e)
         {
             manager.EndAllSessions();
@@ -141,7 +140,12 @@ namespace ActivityTrackerUI
             gridSummary.DataSource = null;
             gridSummary.DataSource = summary;
         }
-        
+
+        private void btnSummaryGrid_Click_1(object sender, EventArgs e)
+        {
+            SummaryGridForm form = new SummaryGridForm(manager);
+            form.ShowDialog();
+        }
     }
 
 }

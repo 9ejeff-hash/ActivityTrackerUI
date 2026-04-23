@@ -85,7 +85,7 @@ namespace ActivityTrackerUI
             var grouped = manager.activityLog
                 .Where(x => selected == "ALL" || selected == null || x.badgeId == selected)
                 .GroupBy(x => x.badgeId);
-
+          
             foreach (var op in grouped)
             {
                 Panel card = CreateCard(320);
@@ -96,22 +96,21 @@ namespace ActivityTrackerUI
                 y += 30;
 
                 var activities = op
-                    .GroupBy(x => x.Activity)
-                    .Select(g => new
-                    {
-                        Activity = g.Key,
+    .GroupBy(x => x.Activity)
+    .Select(g => new
+    {
+        Activity = g.Key,
+        Min = g.Sum(x => (x.EndTime - x.StartTime).TotalMinutes)
+    });
 
-                        // ✅ FIX: real time calculation from timestamps
-                        Min = g.Sum(x => (x.EndTime - x.StartTime).TotalMinutes)
-                    });
-
+               
                 foreach (var act in activities)
                 {
                     card.Controls.Add(CreateWrappedText(act.Activity, y));
                     y += 35;
 
                     card.Controls.Add(CreateWrappedText(
-                        $"Total Time: {Math.Round(act.Min, 1)} min",
+                        $"Total Time: {act.Min}",
                         y
                     ));
 
@@ -129,6 +128,10 @@ namespace ActivityTrackerUI
                     y += 10;
                 }
 
+                foreach (var rec in op)
+                {
+                    Console.WriteLine($"{rec.badgeId} | {rec.Activity} | {rec.Duration.TotalMinutes}");
+                }
                 flowSummary.Controls.Add(card);
             }
         }

@@ -36,6 +36,7 @@
             gridSummary = new DataGridView();
             gridActive = new DataGridView();
             gridLog = new DataGridView();
+            btnSummaryGrid = new Button();
             ((System.ComponentModel.ISupportInitialize)gridSummary).BeginInit();
             ((System.ComponentModel.ISupportInitialize)gridActive).BeginInit();
             ((System.ComponentModel.ISupportInitialize)gridLog).BeginInit();
@@ -53,7 +54,7 @@
             // 
             btnEndShift.Location = new Point(12, 355);
             btnEndShift.Name = "btnEndShift";
-            btnEndShift.Size = new Size(284, 37);
+            btnEndShift.Size = new Size(284, 88);
             btnEndShift.TabIndex = 4;
             btnEndShift.Text = "End Shift ";
             btnEndShift.UseVisualStyleBackColor = true;
@@ -80,9 +81,9 @@
             // 
             // btnSupervisorView
             // 
-            btnSupervisorView.Location = new Point(12, 398);
+            btnSupervisorView.Location = new Point(12, 257);
             btnSupervisorView.Name = "btnSupervisorView";
-            btnSupervisorView.Size = new Size(284, 40);
+            btnSupervisorView.Size = new Size(284, 83);
             btnSupervisorView.TabIndex = 10;
             btnSupervisorView.Text = "Supervisor View ";
             btnSupervisorView.UseVisualStyleBackColor = true;
@@ -107,16 +108,27 @@
             // gridLog
             // 
             gridLog.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            gridLog.Location = new Point(226, 190);
+            gridLog.Location = new Point(646, 423);
             gridLog.Name = "gridLog";
-            gridLog.Size = new Size(240, 150);
+            gridLog.Size = new Size(40, 15);
             gridLog.TabIndex = 13;
+            // 
+            // btnSummaryGrid
+            // 
+            btnSummaryGrid.Location = new Point(315, 355);
+            btnSummaryGrid.Name = "btnSummaryGrid";
+            btnSummaryGrid.Size = new Size(273, 88);
+            btnSummaryGrid.TabIndex = 14;
+            btnSummaryGrid.Text = "Summary";
+            btnSummaryGrid.UseVisualStyleBackColor = true;
+            btnSummaryGrid.Click += btnSummaryGrid_Click_1;
             // 
             // Form1
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(800, 450);
+            Controls.Add(btnSummaryGrid);
             Controls.Add(gridLog);
             Controls.Add(gridActive);
             Controls.Add(gridSummary);
@@ -144,5 +156,6 @@
         private DataGridView gridSummary;
         private DataGridView gridActive;
         private DataGridView gridLog;
+        private Button btnSummaryGrid;
     }
 }
