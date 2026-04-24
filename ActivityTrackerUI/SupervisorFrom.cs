@@ -58,7 +58,7 @@ namespace ActivityTrackerUI
 
                 int y = 10;
 
-                card.Controls.Add(CreateTitle($"Operator {s.Key}", y));
+                card.Controls.Add(CreateTitle($"Operator {manager.GetOperatorName(s.Key)}", y));
                 y += 30;
 
                 card.Controls.Add(CreateWrappedText($"Activity:\n{s.Value.Activity}", y));
@@ -92,7 +92,7 @@ namespace ActivityTrackerUI
 
                 int y = 10;
 
-                card.Controls.Add(CreateTitle($"Operator {op.Key}", y));
+                card.Controls.Add(CreateTitle($"Operator {manager.GetOperatorName(op.Key)}", y));
                 y += 30;
 
                 var activities = op

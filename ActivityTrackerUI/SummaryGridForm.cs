@@ -56,7 +56,6 @@ namespace ActivityTrackerUI
 
             cmbOperator.DataSource = operators;
         }
-
         private void RefreshGrid()
         {
             var selected = cmbOperator.SelectedItem?.ToString();
@@ -65,12 +64,15 @@ namespace ActivityTrackerUI
                 .GroupBy(x => new { x.badgeId, x.Activity })
                 .Select(g => new
                 {
-                    Operator = g.Key.badgeId,
+                    BadgeId = g.Key.badgeId, // keep raw for filtering
+                    Operator = manager.GetOperatorName(g.Key.badgeId),
                     Activity = g.Key.Activity,
                     TotalMinutes = Math.Round(
                         g.Sum(x => (x.EndTime - x.StartTime).TotalMinutes), 1)
                 })
-                .Where(x => selected == "ALL" || selected == null || x.Operator == selected)
+                .Where(x => selected == "ALL"
+                            || selected == null
+                            || x.Operator == selected)
                 .OrderBy(x => x.Operator)
                 .ThenBy(x => x.Activity)
                 .ToList();
@@ -78,5 +80,7 @@ namespace ActivityTrackerUI
             grid.DataSource = null;
             grid.DataSource = data;
         }
+       
+      
     }
 }

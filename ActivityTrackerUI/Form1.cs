@@ -1,9 +1,7 @@
-using SixLabors.Fonts;
-using System;
-using System.Runtime.CompilerServices;
-using System.Windows.Forms;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
-
+using System.Windows.Forms;
 
 namespace ActivityTrackerUI
 {
@@ -11,17 +9,26 @@ namespace ActivityTrackerUI
     {
         ActivityManager manager = new ActivityManager();
 
-        // track current scanned operator 
         private string currentbadgeId = "";
-
-        // Activity list 
         private List<string> activityList = new List<string>();
+
+        private System.Windows.Forms.Timer scanTimer;
+        private string pendingScan = "";
+
         public Form1()
         {
             InitializeComponent();
+
+            scanTimer = new System.Windows.Forms.Timer();
+            scanTimer.Interval = 200;
+            scanTimer.Tick += ScanTimer_Tick;
         }
+
         private void Form1_Load(object sender, EventArgs e)
         {
+            // 🛑 END SHIFT always at top
+            activityList.Add("🛑 END SHIFT");
+
             activityList.AddRange(new string[]
             {
                 "Receiving 1 (Trailers from NAMI 2) Unloading Replenishing Process",
@@ -38,58 +45,130 @@ namespace ActivityTrackerUI
                 "Break"
             });
 
-
-            // Hide grids 
             gridActive.Visible = false;
             gridSummary.Visible = false;
             gridLog.Visible = false;
 
             RefreshAll();
         }
-        private void txtBadge_KeyDown(object sender, KeyEventArgs e)
+
+        // =========================
+        // SCANNER INPUT
+        // =========================
+        private void txtBadge_TextChanged(object sender, EventArgs e)
         {
-            if (e.KeyCode == Keys.Enter)
-            {
-                string badgeId = txtBadge.Text;
-                if (string.IsNullOrWhiteSpace(badgeId))
-                    return;
-                HandleBadgeScan(badgeId);
-                txtBadge.Clear();
-            }
+            pendingScan = txtBadge.Text;
+
+            scanTimer.Stop();
+            scanTimer.Start();
         }
-        // Core logic 
+
+        private void ScanTimer_Tick(object sender, EventArgs e)
+        {
+            scanTimer.Stop();
+
+            if (string.IsNullOrWhiteSpace(pendingScan))
+                return;
+
+            string badgeId = manager.NormalizeBadge(pendingScan);
+
+            txtBadge.Clear();
+            pendingScan = "";
+
+            string name = manager.GetOperatorName(badgeId);
+
+            if (name == badgeId)
+            {
+                MessageBox.Show("Invalid Badge ID", "Error",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            HandleBadgeScan(badgeId);
+        }
+
+        // =========================
+        // CORE LOGIC
+        // =========================
         private void HandleBadgeScan(string badgeId)
         {
             currentbadgeId = badgeId;
-            lblCurrentOperator.Text = $"Operator: {currentbadgeId}";
 
+            string name = manager.GetOperatorName(badgeId);
+            lblCurrentOperator.Text = $"Operator: {name}";
+
+            // auto end previous activity on scan
             var record = manager.EndActivity(badgeId);
 
             if (record != null)
             {
-                MessageBox.Show($"Ended {record.Activity}\nDuration {record.Duration}");
+                MessageBox.Show(
+                    $"Ended: {record.Activity}\nDuration: {record.Duration.TotalMinutes:F1} min"
+                );
             }
-            //IF no session 
 
-            var activities = activityList;
-
-            ActivitySelectionForm form = new ActivitySelectionForm(activities);
+            ActivitySelectionForm form = new ActivitySelectionForm(activityList);
 
             if (form.ShowDialog() == DialogResult.OK)
             {
-                string selectedActivity = form.SelectedActivity;
+                string selected = form.SelectedActivity;
 
-                manager.StartActivity(badgeId, selectedActivity);
+                // 🛑 END SHIFT CONFIRMATION
+                if (selected.Contains("END SHIFT"))
+                {
+                    var confirm = MessageBox.Show(
+                        "Are you sure you want to end your shift?",
+                        "Confirm End Shift",
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Warning
+                    );
 
-                MessageBox.Show($"Started {selectedActivity}");
+                    if (confirm == DialogResult.Yes)
+                    {
+                        var shiftRecord = manager.EndActivity(badgeId);
+
+                        if (shiftRecord != null)
+                        {
+                            MessageBox.Show(
+                                $"Shift Ended\nLast Activity: {shiftRecord.Activity}\nTime: {shiftRecord.Duration.TotalMinutes:F1} min"
+                            );
+                        }
+                    }
+                    else
+                    {
+                        // cancelled → do nothing
+                        return;
+                    }
+                }
+                else
+                {
+                    // normal activity start
+                    manager.StartActivity(badgeId, selected);
+                    MessageBox.Show($"Started: {selected}");
+                }
             }
+
             RefreshAll();
         }
+
+        // =========================
+        // BUTTONS
+        // =========================
         private void btnEndShift_Click(object sender, EventArgs e)
         {
-            manager.EndAllSessions();
-            RefreshAll();
-            MessageBox.Show("All sessions ended");
+            var confirm = MessageBox.Show(
+                "End ALL active sessions?",
+                "Confirm Shift End",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning
+            );
+
+            if (confirm == DialogResult.Yes)
+            {
+                manager.EndAllSessions();
+                RefreshAll();
+                MessageBox.Show("All sessions ended");
+            }
         }
 
         private void btnSupervisorView_Click(object sender, EventArgs e)
@@ -97,6 +176,16 @@ namespace ActivityTrackerUI
             SupervisorForm form = new SupervisorForm(manager);
             form.ShowDialog();
         }
+
+        private void btnSummaryGrid_Click_1(object sender, EventArgs e)
+        {
+            SummaryGridForm form = new SummaryGridForm(manager);
+            form.ShowDialog();
+        }
+
+        // =========================
+        // REFRESH UI
+        // =========================
         private void RefreshAll()
         {
             RefreshGrid();
@@ -104,21 +193,13 @@ namespace ActivityTrackerUI
             RefreshSummary();
         }
 
-        // Show ONLY current operator logs
         private void RefreshGrid()
         {
             gridLog.DataSource = null;
 
-            if (string.IsNullOrWhiteSpace(currentbadgeId))
-            {
-                gridLog.DataSource = manager.activityLog;
-            }
-            else
-            {
-                gridLog.DataSource = manager.activityLog
-                    .Where(x => x.badgeId == currentbadgeId)
-                    .ToList();
-            }
+            gridLog.DataSource = string.IsNullOrWhiteSpace(currentbadgeId)
+                ? manager.activityLog
+                : manager.activityLog.Where(x => x.badgeId == currentbadgeId).ToList();
         }
 
         private void RefreshActiveGrid()
@@ -126,6 +207,7 @@ namespace ActivityTrackerUI
             gridActive.DataSource = null;
             gridActive.DataSource = manager.activeSessions.Values.ToList();
         }
+
         private void RefreshSummary()
         {
             var summary = manager.activityLog
@@ -137,15 +219,9 @@ namespace ActivityTrackerUI
                     Activities = g.Count()
                 })
                 .ToList();
+
             gridSummary.DataSource = null;
             gridSummary.DataSource = summary;
         }
-
-        private void btnSummaryGrid_Click_1(object sender, EventArgs e)
-        {
-            SummaryGridForm form = new SummaryGridForm(manager);
-            form.ShowDialog();
-        }
     }
-
 }

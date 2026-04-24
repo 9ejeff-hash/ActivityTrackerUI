@@ -1,49 +1,55 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
 using System.Drawing;
-using System.Text;
 using System.Windows.Forms;
 
 namespace ActivityTrackerUI
 {
     public partial class ActivitySelectionForm : Form
     {
-       public string SelectedActivity { get; private set; }
+        public string SelectedActivity { get; private set; }
 
         public ActivitySelectionForm(List<string> activities)
         {
             InitializeComponent();
             CreateButtons(activities);
         }
+
         private void CreateButtons(List<string> activities)
         {
             int top = 20;
 
             foreach (var activity in activities)
             {
-                Button btn = new Button();
-                btn.Text = activity;
-                btn.Width = 500;
-                btn.Height = 60;
-                btn.Top = top;
-                btn.Left = 20;
+                Button btn = new Button
+                {
+                    Text = activity,
+                    Width = 500,
+                    Height = 60,
+                    Top = top,
+                    Left = 20,
+                    Font = new Font("Segoe UI", 12, FontStyle.Bold)
+                };
 
-                btn.Font = new Font("Segoe UI", 12, FontStyle.Bold);
+                // 🛑 Make End Shift visually different
+                if (activity.Contains("END SHIFT"))
+                {
+                    btn.BackColor = Color.DarkRed;
+                    btn.ForeColor = Color.White;
+                }
 
                 btn.Click += (s, e) =>
                 {
                     SelectedActivity = activity;
-                    this.DialogResult = DialogResult.OK;
-                    this.Close();
+                    DialogResult = DialogResult.OK;
+                    Close();
                 };
 
-                this.Controls.Add(btn);
-
+                Controls.Add(btn);
                 top += 70;
             }
-            this.AutoScroll = true;
+
+            AutoScroll = true;
         }
     }
 }

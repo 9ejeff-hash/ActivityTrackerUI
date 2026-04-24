@@ -37,9 +37,11 @@
             gridActive = new DataGridView();
             gridLog = new DataGridView();
             btnSummaryGrid = new Button();
+            pictureBox1 = new PictureBox();
             ((System.ComponentModel.ISupportInitialize)gridSummary).BeginInit();
             ((System.ComponentModel.ISupportInitialize)gridActive).BeginInit();
             ((System.ComponentModel.ISupportInitialize)gridLog).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)pictureBox1).BeginInit();
             SuspendLayout();
             // 
             // txtBadge
@@ -48,7 +50,7 @@
             txtBadge.Name = "txtBadge";
             txtBadge.Size = new Size(121, 23);
             txtBadge.TabIndex = 1;
-            txtBadge.KeyDown += txtBadge_KeyDown;
+            txtBadge.TextChanged += txtBadge_TextChanged;
             // 
             // btnEndShift
             // 
@@ -66,9 +68,9 @@
             label1.Font = new Font("Arial Black", 21.75F, FontStyle.Bold, GraphicsUnit.Point, 0);
             label1.Location = new Point(12, 43);
             label1.Name = "label1";
-            label1.Size = new Size(396, 41);
+            label1.Size = new Size(259, 41);
             label1.TabIndex = 8;
-            label1.Text = "Scan or Enter Badge ID ";
+            label1.Text = "Scan Badge ID ";
             // 
             // lblCurrentOperator
             // 
@@ -123,11 +125,20 @@
             btnSummaryGrid.UseVisualStyleBackColor = true;
             btnSummaryGrid.Click += btnSummaryGrid_Click_1;
             // 
+            // pictureBox1
+            // 
+            pictureBox1.Location = new Point(333, 51);
+            pictureBox1.Name = "pictureBox1";
+            pictureBox1.Size = new Size(100, 50);
+            pictureBox1.TabIndex = 15;
+            pictureBox1.TabStop = false;
+            // 
             // Form1
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(800, 450);
+            Controls.Add(pictureBox1);
             Controls.Add(btnSummaryGrid);
             Controls.Add(gridLog);
             Controls.Add(gridActive);
@@ -143,6 +154,7 @@
             ((System.ComponentModel.ISupportInitialize)gridSummary).EndInit();
             ((System.ComponentModel.ISupportInitialize)gridActive).EndInit();
             ((System.ComponentModel.ISupportInitialize)gridLog).EndInit();
+            ((System.ComponentModel.ISupportInitialize)pictureBox1).EndInit();
             ResumeLayout(false);
             PerformLayout();
         }
@@ -157,5 +169,6 @@
         private DataGridView gridActive;
         private DataGridView gridLog;
         private Button btnSummaryGrid;
+        private PictureBox pictureBox1;
     }
 }
